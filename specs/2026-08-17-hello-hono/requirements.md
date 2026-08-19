@@ -1,6 +1,7 @@
 # Phase 1 — Hello Hono: Requirements
 
 **Date:** 2026-08-17
+**Amended:** 2026-08-19 — see § Decision 5 and § Decision 6
 **Branch:** `phase-01-hello-hono`
 **Roadmap phase:** Phase 1 — Hello Hono (Foundation)
 
@@ -38,13 +39,19 @@ rows. This phase performs those adjustments.
 4. **A server that answers requests.** A Hono app, served through
    `@hono/node-server`, listening on `PORT` with a default of `3000`, per
    `specs/tech-stack.md` § Configuration.
-5. **A minimal AgentClinic home page.** `GET /` returns an unstyled but complete
-   HTML document rendered from a Hono JSX component. Contract below.
+5. **A minimal AgentClinic home page.** `GET /` returns a complete HTML document
+   rendered from a Hono JSX component. Contract below.
+6. **A layout shell and a stylesheet.** `views/layout.tsx` owns the document and
+   composes three subcomponents — header, main, footer — each in its own file.
+   `public/styles.css` is hand-written CSS, served as a static asset and linked
+   from the shell. Added by the 2026-08-19 amendment; see Decisions 5 and 6.
 
-Items 4 and 5 are separate task groups in `plan.md`, in that order. The server is
-proven with a plain-text route first, then the home page replaces it. That way a
-wrong response at `/` is unambiguous: if group 4 passed and group 5 fails, the
-fault is the JSX configuration, not Hono or the Node adapter.
+Items 4, 5, and 6 are separate task groups in `plan.md`, in that order. The server
+is proven with a plain-text route first, then the home page replaces it. That way
+a wrong response at `/` is unambiguous: if group 4 passed and group 5 fails, the
+fault is the JSX configuration, not Hono or the Node adapter. Item 6 arrives after
+5 for the same reason in miniature: the shell is a refactor of a page already
+known to render.
 
 ## Out of scope
 
@@ -52,8 +59,9 @@ Deferred deliberately. Each has a phase that owns it.
 
 | Not in this phase | Owned by |
 |---|---|
-| Tailwind, any CSS, `public/styles.css` | Phase 2 |
-| `views/layout.tsx`, site nav, footer | Phase 2 |
+| Tailwind, and any build step producing `public/styles.css` | Phase 2 |
+| Site nav across the four sections | Phase 2 |
+| Rendering any page other than `/` through the shell | Phase 5 onwards |
 | SQLite, Drizzle, `db/`, `data/` | Phase 3 |
 | Any entity route (`/agents`, `/ailments`, …) | Phase 4 onwards |
 | Zod, `lib/validation.ts` | Phase 6 |
@@ -62,10 +70,15 @@ Deferred deliberately. Each has a phase that owns it.
 
 ## Decisions
 
-### Decision 1 — `/` renders a minimal unstyled JSX page
+### Decision 1 — `/` renders a minimal JSX page
 
 `GET /` returns a complete HTML document from a `.tsx` component: the clinic
-name as an `h1` and a one-line intro. No CSS, no nav links.
+name as an `h1` and a one-line intro. No nav links.
+
+Amended 2026-08-19: this page was originally unstyled, and Decision 6 gives it a
+stylesheet. The rest of this decision stands unchanged — the page content is
+still an `h1` and one paragraph, and the reasoning below is why the JSX proof
+came before the shell rather than with it.
 
 **Why.** The genuinely risky part of Phase 1 is the tsconfig JSX migration
 (`jsx: "react-jsx"` plus `jsxImportSource: "hono/jsx"`), not the HTTP server.
@@ -73,8 +86,8 @@ Rendering real JSX proves that configuration now, while it is the only thing
 changing. Returning plain text instead would leave JSX unproven until Phase 2,
 where it would be debugged at the same time as Tailwind and the layout shell.
 
-Nav links are excluded because Phase 2 builds the real nav in `views/layout.tsx`
-and every link would 404 until Phase 5 at the earliest.
+Nav links are excluded because Phase 2 builds the real nav in the header, and
+every link would 404 until Phase 5 at the earliest.
 
 The exact markup is specified in § "Home page content" below.
 
@@ -118,8 +131,11 @@ plain-text handler in `app.ts` so the server can be verified before the view lay
 exists, and group 5 deletes it when `routes/home.tsx` takes over. Plan step 6.3
 checks it is gone.
 
-In Phase 2, `routes/home.tsx` keeps its route and swaps its inline markup for a
-render through `views/layout.tsx`. Nothing here gets moved.
+Amended 2026-08-19: the swap this decision anticipated for Phase 2 —
+`routes/home.tsx` keeping its route and trading its inline markup for a render
+through `views/layout.tsx` — happens in this phase instead, per Decision 5. The
+three files above keep their names and their responsibilities; `app.ts` gains one
+line to serve the stylesheet. Nothing gets moved.
 
 ### Decision 4 — no tests this phase
 
@@ -132,10 +148,94 @@ The right moment for Vitest is the first phase with logic worth testing, which b
 `tech-stack.md` § Conventions ("logic worth testing lives outside the route")
 means Phase 6 at the earliest.
 
+### Decision 5 — the layout shell lands now, one file per subcomponent
+
+*Added 2026-08-19.*
+
+`views/layout.tsx` owns the document — doctype, `<html lang="en">`, `<head>`, and
+the stylesheet link — and composes three subcomponents, each in its own file:
+
+```
+src/views/
+├── layout.tsx              # the document; composition and nothing else
+└── components/
+    ├── header.tsx          # <header>, the clinic name
+    ├── main.tsx            # <main>, the page container
+    └── footer.tsx          # <footer>, one static line
+```
+
+`Layout` takes `title` (defaulting to `AgentClinic`) and `children`. A page
+passes its content and nothing else — no page repeats the doctype or the meta
+tags.
+
+**Why now rather than Phase 2.** `roadmap.md` § "How phases work" says *style
+once, early* — the shell is what every later page inherits, and every page built
+before it exists is a page that gets revisited. The two genuinely Phase-2 parts
+are excluded, so nothing here has to be undone: Tailwind (Decision 6) and the
+nav (Decision 1). Phase 2 then adds the nav to `header.tsx` and points the
+Tailwind build at `public/styles.css`, and touches nothing else.
+
+**Why one file each rather than three components inside `layout.tsx`.** Each has
+its own reason to change, and the header is the one Phase 2 reopens to add the
+nav — a change that should not open the file that owns the document. Keeping them
+apart also keeps `layout.tsx` readable as composition: if a rule about how a page
+looks lands there, it is in the wrong file.
+
+The cost is three small files, two of which are four lines long. That is accepted
+deliberately: `main.tsx` looks trivial now, and it is the only place the content
+width and page padding are decided, so it stops thirteen later pages each
+deciding for themselves.
+
+`tech-stack.md` § "Project layout" previously annotated `views/components/` as
+shared pieces only — tables, forms, badges — which would have read as excluding
+shell pieces. It was amended the same day to name the three region files
+explicitly, and § Conventions now carries the rule ("the shell is one file per
+region"). So this is the documented shape, not a local exception to it.
+
+**`title` exists now**, unused beyond its default, because the alternative is
+every page from Phase 5 onwards hard-coding `AgentClinic` and Phase 16's
+page-title pass having to undo all of them.
+
+### Decision 6 — a hand-written stylesheet, served by exact path
+
+*Added 2026-08-19.*
+
+`public/styles.css` is CSS written by hand, with no build step, linked from the
+shell as `<link rel="stylesheet" href="/styles.css">`. It is served by
+`serveStatic` from `@hono/node-server/serve-static` — already installed, so no
+new dependency:
+
+```ts
+app.use('/styles.css', serveStatic({ path: './public/styles.css' }))
+```
+
+**Why not Tailwind now.** Tailwind is a build step, a config file, and a
+watch-mode interaction with `tsx watch`. Adding it here would put a second
+unrelated concern in a phase that already contains the ESM/JSX migration, which
+`roadmap.md` § "How phases work" rules out. Phase 2 still owns it, and it lands
+as a replacement for this file's *contents* — the shell, the `<link>`, and the
+static route all stay as they are, which is what makes this a small file to throw
+away.
+
+The stylesheet is deliberately small: a custom-property block, a `body` grid, and
+one rule block per subcomponent, keyed on `.site-header`, `.site-main`,
+`.site-footer`, and `.brand`. Those class names are the contract between the
+stylesheet and the components. Modern CSS only, per `tech-stack.md`
+§ Conventions.
+
+**Why an exact path rather than serving all of `public/`.** There is one asset. A
+`root` mount publishes whatever lands in that directory later by accident, and
+costs a filesystem lookup on every request that falls through it. Phase 2 widens
+it to a `root` mount when there is a second asset to justify one.
+
+**`public/styles.css` is committed** — at this point it is hand-written source,
+not build output. Phase 2 is the phase that turns it into generated output and
+decides whether to ignore it.
+
 ## Home page content
 
-The contract for `GET /`. Plan group 5 implements exactly this; `validation.md`
-§ 5 checks exactly this.
+The contract for `GET /`. Plan group 5 implements the page, group 6 puts it inside
+the shell; `validation.md` § 5 and § 6 check exactly this.
 
 ```
 GET /  →  200, Content-Type: text/html
@@ -146,13 +246,35 @@ GET /  →  200, Content-Type: text/html
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>AgentClinic</title>
+    <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
-    <h1>AgentClinic</h1>
-    <p>A clinic for AI agents.</p>
+    <header class="site-header">
+      <a class="brand" href="/">AgentClinic</a>
+    </header>
+    <main class="site-main">
+      <h1>AgentClinic</h1>
+      <p>A clinic for AI agents.</p>
+    </main>
+    <footer class="site-footer">
+      <p>AgentClinic · built with Hono</p>
+    </footer>
   </body>
 </html>
 ```
+
+```
+GET /styles.css  →  200, Content-Type: text/css
+```
+
+Everything from `<header>` to `</footer>` comes from the shell; the page itself
+supplies only the `h1` and the paragraph. Two requests total — the document and
+the stylesheet. No third request and no 404.
+
+The clinic name appears twice on purpose: once in the header as the site brand and
+a link home, once as the page's `h1`. The `h1` stays in the page content rather
+than moving into the header so that a later page's `h1` is its own title and not
+the site name.
 
 Four things here are load-bearing, because each is a thing that can silently not
 happen:
@@ -166,16 +288,17 @@ happen:
 - **`lang` and the two meta tags.** Cheap now, and the viewport tag is a
   prerequisite for Phase 16's responsive check rather than a thing to remember
   then.
-- **Nothing else.** No `class` attributes, no `<link>` to a stylesheet, no nav,
-  no footer, no script tag. Those are Phase 2 and Phase 16 work, and a
-  placeholder version of any of them here means writing it twice.
+- **Nothing else.** No nav links and no script tag. Amended 2026-08-19: the
+  `class` attributes, the `<link>`, and the footer are now part of the contract
+  above, per Decisions 5 and 6. The nav and the script tag are still excluded —
+  Phase 2 and Phase 16 own them, and a placeholder version of either here means
+  writing it twice.
 
 The intro line is `A clinic for AI agents.` — taken from the first sentence of
 `mission.md` § "What we are building", so the two documents do not drift.
 
-The page inherits Phase 2's layout later: `routes/home.tsx` keeps its route and
-swaps this inline markup for a render through `views/layout.tsx`. The markup here
-is deliberately the subset that survives that swap unchanged in meaning.
+**No client-side JavaScript.** The page ships none, per `mission.md` § Principles.
+The stylesheet is the only subresource.
 
 ## Constraints carried in from the constitution
 

@@ -1,0 +1,87 @@
+/* AgentClinic — hand-written baseline stylesheet.
+   Tailwind replaces this in Phase 2; until then this is the whole visual
+   baseline, so it stays small enough to read in one sitting. */
+
+:root {
+  --ink: #10202b;
+  --ink-soft: #4a5c68;
+  --paper: #f7f9fa;
+  --surface: #ffffff;
+  --line: #dbe3e8;
+  --accent: #0f766e;
+  --measure: 68ch;
+  --gutter: 1.5rem;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* Header */
+
+.site-header {
+  padding: 1rem var(--gutter);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.brand:hover {
+  text-decoration: underline;
+}
+
+/* Main */
+
+.site-main {
+  width: 100%;
+  max-width: var(--measure);
+  margin-inline: auto;
+  padding: 3rem var(--gutter);
+}
+
+.site-main h1 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.site-main p {
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--ink-soft);
+}
+
+/* Footer */
+
+.site-footer {
+  padding: 1rem var(--gutter);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.site-footer p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}

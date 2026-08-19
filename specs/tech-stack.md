@@ -100,8 +100,12 @@ my-agentclinic/
 │   │   ├── appointments.tsx
 │   │   └── dashboard.tsx
 │   ├── views/
-│   │   ├── layout.tsx        # page shell: head, nav, footer
-│   │   └── components/       # shared pieces (tables, forms, badges)
+│   │   ├── layout.tsx        # the document: head, stylesheet link, composition
+│   │   └── components/
+│   │       ├── header.tsx    # site header and nav
+│   │       ├── main.tsx      # page container
+│   │       ├── footer.tsx    # site footer
+│   │       └── ...           # shared pieces (tables, forms, badges)
 │   ├── db/
 │   │   ├── schema.ts         # Drizzle table definitions
 │   │   ├── client.ts         # connection singleton
@@ -121,6 +125,11 @@ my-agentclinic/
 
 - **Routes render, they do not compute.** A route validates input, calls into
   `db/`, and returns a view. Logic worth testing lives outside the route.
+- **The shell is one file per region.** `views/layout.tsx` owns the document —
+  doctype, `head`, the stylesheet link — and composes the page regions. Each
+  region is its own component file under `views/components/`, so the file that
+  owns the document is not the file reopened to change the nav. Pages pass
+  content as children and never repeat the document boilerplate.
 - **One route module per entity.** Matches the roadmap phases, so a phase
   touches few files.
 - **Forms post, then redirect.** Standard POST-redirect-GET. No JSON round-trips

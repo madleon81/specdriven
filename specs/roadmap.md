@@ -22,7 +22,10 @@ running application.
 
 ## Foundation
 
-### Phase 1 — Hello Hono
+### Phase 1 — Hello Hono ✅
+
+**Complete — 2026-08-19.** Spec, plan, and validation in
+`specs/2026-08-17-hello-hono/`.
 
 Get a server answering requests.
 
@@ -30,14 +33,26 @@ Install `hono` and `@hono/node-server`. Update `tsconfig.json` for ESM and JSX
 per `tech-stack.md`. Add a `dev` script. One route at `/` returning a page.
 
 **Done when:** `npm run dev` starts a server and `/` returns HTML in a browser.
+Met: `npm run dev` serves `GET /` as a server-rendered JSX document on `PORT`,
+default `3000`.
+
+Two things shipped beyond the scope above, pulled forward from Phase 2 by a
+mid-phase amendment: the layout shell — `views/layout.tsx` plus one file per
+region under `views/components/` — and a hand-written `public/styles.css` served
+as a static asset. Tailwind and the site nav were deliberately left behind. See
+`specs/2026-08-17-hello-hono/requirements.md` § Decision 5 and § Decision 6.
 
 ### Phase 2 — Layout shell and visual baseline
 
 Establish what every page looks like.
 
-Add Tailwind and wire its build to `public/styles.css`. Create
-`views/layout.tsx` — head, site nav across the four sections, footer. Render `/`
-through it as a landing page.
+**Reduced 2026-08-19.** The shell and a stylesheet landed in Phase 1. What is
+left here is the two parts that were held back, both of which the shell was built
+to accept without being restructured:
+
+Add Tailwind and wire its build to `public/styles.css`, replacing the
+hand-written CSS — the `<link>` and the static route stay as they are. Add the
+site nav across the four sections to `views/components/header.tsx`.
 
 This is where Steve's requirement gets satisfied, once, for the whole app.
 
