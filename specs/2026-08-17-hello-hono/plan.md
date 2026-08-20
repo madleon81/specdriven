@@ -1,8 +1,10 @@
 # Phase 1 — Hello Hono: Plan
 
-Seven task groups, in order. Groups 1–3 are configuration; the app does not run
+Nine task groups, in order. Groups 1–3 are configuration; the app does not run
 until group 4, the real home page arrives in group 5, and the layout shell and
-its stylesheet in group 6.
+its stylesheet in group 6. Group 7 verifies and commits. Groups 8 and 9 were each
+added after the previous one had run, and each carries its own
+verify-and-commit step, for the reasons in the amendments below.
 
 Do not reorder. The dependency install and the tsconfig migration both have to
 precede any JSX being written, or the compiler errors point at the wrong thing.
@@ -38,6 +40,43 @@ day. Both previously placed `views/layout.tsx` and any CSS in Phase 2, and
 `validation.md` actively checked that neither was present; see
 `requirements.md` § Decision 5 and § Decision 6 for the contract this group
 implements, and `validation.md` § 6 for how it is checked.
+
+## Second amendment — 2026-08-19
+
+Group 8 was added after groups 1–6 were implemented and committed. It installs
+Vitest and writes this phase's tests, reversing `requirements.md` § Decision 4 —
+which ruled tests out of this phase — per § Decision 7.
+
+It comes last rather than being folded into groups 4–6 for one reason: those
+groups are committed, and a test written after the code it covers is a weaker
+test than one written alongside it. Putting it in its own group keeps that
+visible in the history instead of implying this phase was test-driven. Phase 2
+onwards has no group 8; the tests belong to the group that adds the behaviour.
+
+Group 7 — verify and commit — had already run by then, so group 8 carries its own
+verification and commit steps (8.7 through 8.9) rather than sending the reader back
+up the document. `validation.md` § 10 is the section that gets worked through.
+
+## Third amendment — 2026-08-20
+
+Group 9 was added after groups 1–8 were implemented and committed. Responsive
+design became a product requirement rather than a Phase 16 polish item —
+`mission.md` § Principles and the new `tech-stack.md` § "Responsive design" — so
+this phase's stylesheet is rewritten mobile-first and two assertions are added.
+`requirements.md` § Decision 8 is the contract; `validation.md` § 11 checks it.
+
+It is one group and a small one, because most of the work was already in the right
+shape: the shell has carried the viewport meta since group 6, and `validation.md`
+§ 6d already checked the page at phone width. What is missing is that the
+stylesheet has no `min-width` query and two fixed spacing values, so it satisfies
+the new rule by accident rather than by construction — and Phase 2 replaces its
+contents, so the rule is what gets carried forward, not the declarations.
+
+Like group 8 it comes last and carries its own verification and commit (9.5
+through 9.7), rather than being folded back into group 6. Group 6 is committed,
+and rewriting it in place would hide that this project's responsive rule arrived
+after its first stylesheet did. Phase 2 onwards has no group 9 either: mobile-first
+is now how the CSS is written in the phase that writes it.
 
 ---
 
@@ -293,9 +332,9 @@ applies, and the tab title still reads `AgentClinic`.
 ## 7. Verify and commit
 
 7.1 Work through `validation.md` top to bottom. Every check passes before
-    anything is committed. It has nine sections now: § 6 covers the shell and the
-    stylesheet, and § 5, § 8, and the merge criteria were amended where the old
-    wording ruled out group 6.
+    anything is committed. § 6 covers the shell and the stylesheet, and § 5, § 8,
+    and the merge criteria were amended where the old wording ruled out group 6.
+    (§ 10 arrived later still, with group 8.)
 
     Read the amended checks rather than the remembered ones. Four in particular
     inverted: § 5's network-panel count is now two requests, not one; § 5 no
@@ -306,8 +345,11 @@ applies, and the tab title still reads `AgentClinic`.
     ends up green against a document nobody trusts.
 
 7.2 Confirm the scope boundary that remains — no Tailwind and no Tailwind build
-    step, no site nav, no `db/`, no entity routes, no Zod, no test framework. See
-    `requirements.md` § "Out of scope", read together with the amendment above.
+    step, no site nav, no `db/`, no entity routes, no Zod. See
+    `requirements.md` § "Out of scope", read together with the amendments above.
+
+    "No test framework" was on this list until the second 2026-08-19 amendment.
+    Group 8 adds one deliberately; it is no longer a boundary to hold.
 
 7.3 Confirm the temporary text route from 4.1 is gone. Nothing scaffolded for a
     single group survives into the commit.
@@ -328,31 +370,270 @@ match this plan — and the work is committed on the phase branch.
 
 ---
 
+## 8. Vitest and this phase's tests
+
+Added by the second 2026-08-19 amendment. The contract is `requirements.md`
+§ Decision 7; `validation.md` § 10 checks it.
+
+8.1 Install the test runner:
+
+```
+npm install -D vitest
+```
+
+    No other test dependency. `app.request()` is Hono's own in-process entry
+    point, so there is no supertest, no HTTP client, and no DOM environment to
+    configure. No `vitest.config.ts` either — Vitest finds `src/**/*.test.*` and
+    reads `tsconfig.json` for the JSX pragma on its own.
+
+8.2 In `package.json` `scripts`, add:
+
+```json
+"test": "vitest run",
+"test:watch": "vitest",
+"typecheck": "tsc --noEmit"
+```
+
+    `typecheck` is not decoration. Vitest strips types rather than checking
+    them, so a test file with a type error runs green — which is how the first
+    draft of 8.4 passed while `app.request()`'s return type was being misused.
+
+8.3 Create `tsconfig.build.json` — `extends: "./tsconfig.json"` plus an
+    `exclude` for `src/**/*.test.ts` and `src/**/*.test.tsx` — and change
+    `build` to `tsc -p tsconfig.build.json`.
+
+    `tsconfig.json` keeps `"include": ["src"]`, so tests are typechecked. Without
+    the split they would also be emitted to `dist/`, which is why this is here
+    and not left to whoever next runs `npm run build`.
+
+8.4 Create `src/routes/home.test.tsx` — the § "Home page content" contract,
+    one assertion per clause. Status and content type; a complete document rather
+    than a fragment; the four `head` elements; the `h1` and intro inside
+    `<main>`; header, main and footer as siblings in that order; and the two
+    absences the contract insists on — no `<script`, and no link to `/agents`,
+    `/ailments`, `/therapies`, or `/dashboard`.
+
+    Also assert the body does not contain `&lt;h1&gt;`. That is the escaped-JSX
+    failure from a wrong `jsxImportSource`, which `validation.md` § 5 checks by
+    eye and which no other assertion here would catch.
+
+    `app.request()` returns `Response | Promise<Response>`, so await it — do not
+    chain `.then`. Under `strict` that is a type error, and under Vitest alone it
+    is not, which is 8.2's point.
+
+8.5 Create `src/app.test.ts` — the mount points, not the pages. `/styles.css`
+    answers 200 with `Content-Type: text/css`, and its body contains
+    `.site-header` and no doctype: a wrong `serveStatic` path falls through to
+    the routes and answers 200 with HTML, which looks fine until nothing is
+    styled. Then the four future entity paths still 404.
+
+8.6 Create `src/views/layout.test.tsx` — the shell rendered directly, with no
+    route and no app. Awaiting a Hono JSX expression returns the markup, so
+    `String(await (<Layout />))` is the whole harness; there is no renderer to
+    import and no DOM to configure.
+
+    Annotate the helper as `HtmlEscapedString | Promise<HtmlEscapedString>`,
+    imported from `hono/utils/html`. `JSX.Element` is not a global namespace
+    under `jsx: "react-jsx"` and does not compile — another failure `npm test`
+    alone reports as green.
+
+    What it covers: the document `Layout` owns; the doctype emitted once, as
+    markup rather than as escaped text; the three regions in order with no page
+    content supplied; both `title` paths; `title` escaped rather than
+    interpolated; children inside `<main>`, in the order given; and no `<h1>`
+    from the shell itself, since a page's heading is its own.
+
+    `Header`, `Main`, and `Footer` get no test file. No props, no branches, and
+    8.4 already renders all three through the shell — see `requirements.md`
+    § Decision 7.
+
+8.7 Run all three gates, in this order:
+
+```
+npm run typecheck
+npm test
+npm run build
+```
+
+    Then confirm `dist/` contains no `*.test.js` — the check that 8.3 worked.
+
+8.8 Confirm the suite is not vacuous. Two mutations, reverted after each:
+
+    - Change the intro paragraph in `src/routes/home.tsx`. Expect
+      `home.test.tsx` to fail.
+    - Change the `title` default in `src/views/layout.tsx`. Expect both
+      `layout.test.tsx` and `home.test.tsx` to fail — the shell is shared, so a
+      change there should surface in more than one place.
+
+    A suite that passes against changed behaviour is worse than no suite, because
+    it is believed.
+
+8.9 Work through `validation.md` § 10, then commit. The message says the tests
+    were retrofitted and points at `requirements.md` § Decision 7, so the reader
+    is not left assuming this phase was test-driven.
+
+**Group done when:** `npm test` and `npm run typecheck` both pass, `npm run build`
+emits no test files, and § 7.1's checks still pass unchanged — the tests describe
+the app that was already there and did not adjust it to be easier to test.
+
+---
+
+## 9. Mobile-first stylesheet
+
+Added by the third 2026-08-20 amendment. The contract is `requirements.md`
+§ Decision 8 and `tech-stack.md` § "Responsive design"; `validation.md` § 11
+checks it.
+
+One source file and two test files. No dependency, no new file, nothing deleted.
+
+9.1 Rewrite `public/styles.css` mobile-first. Same four class blocks and the same
+    custom-property block as group 6 — this is a rewrite of the declarations, not
+    a restructure of the file.
+
+    - **Base rules are the phone layout.** Everything above the media query is
+      what a 375 px viewport gets. Read top to bottom the file now describes the
+      narrow case first, which is the property Phase 2's Tailwind output has by
+      construction and this file has to have by hand.
+    - **Fluid gutter and vertical rhythm.** `--gutter` becomes
+      `clamp(1rem, 4vw, 2rem)` and a new `--block` carries the page's vertical
+      padding as a clamp. Both were fixed values; the fixed ones are the reason
+      this file satisfied the rule by accident rather than by construction.
+    - **Derive the page box from the measure.** `--content:
+      calc(var(--measure) + 2 * var(--gutter))`, and `.site-main` takes that as
+      its `max-width` with the gutter as inside padding. Deriving it is what lets
+      9.1's last bullet align the header with the page text without either one
+      naming a width.
+    - **`min-height: 100dvh`, with `100vh` above it as the fallback.** On a phone
+      `100vh` counts browser chrome that is not there, which puts the footer
+      below the fold on a page short enough that the whole point was for it to
+      sit at the bottom. This is the group-6 grid, corrected for the device it
+      was never checked on.
+    - **Overflow guards on `body`:** `overflow-wrap: break-word`, because from
+      Phase 5 the page carries database values — a model identifier with no
+      spaces in it widens the document at 375 px otherwise. Plus
+      `-webkit-text-size-adjust: 100%`, so a phone in landscape does not inflate
+      the text out of the layout the query below was written for.
+    - **`.brand` gets `min-height: var(--tap)`** — a `--tap` of `2.75rem`, the
+      44 px touch-target floor from `tech-stack.md` § "Responsive design". It is
+      the only link in the app today, and Phase 2's nav inherits the variable
+      rather than rediscovering the number.
+    - **One `min-width` query, at `48em`.** `em` rather than `px` so it tracks a
+      reader who has scaled their font up, and `48em` is the 768 px tablet
+      reference width at the default size. What it adds: `.site-header` and
+      `.site-footer` become a single centred column capped at `--measure`, so
+      from tablet up their content lines up with the page text instead of sitting
+      out at the window edge, while their background and border stay full-bleed.
+      Below that width there is no room either side and nothing to align, which
+      is why this is an enhancement and not the layout.
+
+    No `max-width` media query anywhere — that inverts the rule, and 9.3 asserts
+    it. No rules for tables, forms, or images: `tech-stack.md`
+    § "Responsive design" covers all three, and this phase has none of them in
+    its markup. Phase 5 owns the table pattern and Phase 6 the form pattern.
+
+9.2 In `src/views/layout.test.tsx`, assert the viewport meta tag. The shell owns
+    it and every page inherits it, so this belongs to the shell's own test rather
+    than to the home page's.
+
+    Without the tag a phone lays out at ~980 px and every query in 9.1 is dead
+    code — and the page still looks correct at 1280 px, which is where it gets
+    reviewed. That is the whole reason it is an assertion and not a thing to
+    remember.
+
+9.3 In `src/app.test.ts`, assert the *served* stylesheet is mobile-first: pull the
+    `@media` conditions out of the response body, expect at least one, and expect
+    every one of them to be a `min-width` and none a `max-width`.
+
+    Assert on the conditions, not on the string `max-width`. The declaration
+    `max-width` appears three times in 9.1 and is the fluid-layout rule working;
+    a test that banned the substring would fail on correct CSS and get deleted.
+
+    It goes in `app.test.ts` rather than a new test file because that file already
+    owns the stylesheet mount — it is the one place the CSS is read as a response
+    body rather than as a file on disk, which is also the form the browser sees.
+
+9.4 `npx tsc --noEmit` — expected to pass. No type changes; the two new
+    assertions use string and array operations only.
+
+9.5 Run the three gates, in this order:
+
+```
+npm run typecheck
+npm test
+npm run build
+```
+
+    `npm test` now reports three files and twenty-one tests. The file count does
+    not change — 9.2 and 9.3 add assertions to existing files rather than files.
+
+9.6 Work through `validation.md` § 11 in a browser at all three reference widths,
+    then re-run § 5, § 6, and § 7. § 6d's phone-width check is superseded by § 11
+    and says so; the rest of § 6 is unchanged and must still pass, because 9.1
+    kept every class name and the whole shell contract.
+
+    Check the alignment claim in 9.1's last bullet at 1280 px specifically: the
+    brand in the header and the `h1` in main share a left edge. If they do not,
+    `--content` is not being derived from `--measure` and `--gutter`, and the two
+    boxes are being centred against different widths.
+
+9.7 Commit. The message says the stylesheet was made mobile-first because
+    responsive design became a product requirement, and points at
+    `requirements.md` § Decision 8 — not at a styling tidy-up, which is what the
+    diff looks like without it.
+
+**Group done when:** `npm test` and `npm run typecheck` pass, `/` reads at 375 px,
+768 px, and 1280 px per `validation.md` § 11, and the checks in § 5 through § 7
+still pass unchanged — the stylesheet's contract with the components did not move,
+only the rules behind it.
+
+---
+
 ## Files this phase touches
 
 ```
 my-agentclinic/
 ├── package.json            modified  — type, deps, dev + start scripts
+│                                       vitest, test + typecheck     (group 8)
 ├── package-lock.json       new       — from npm install
 ├── tsconfig.json           modified  — es2022, nodenext, JSX
+├── tsconfig.build.json     new       — the above, minus tests       (group 8)
 ├── .gitignore              modified  — dist
 ├── public/
 │   └── styles.css          new       — hand-written baseline CSS  (group 6)
+│                           rewritten — mobile-first                (group 9)
 └── src/
     ├── index.ts            rewritten — serve on PORT              (group 4)
     ├── app.ts              new       — Hono app, mounts routes    (groups 4, 5)
     │                                   and serves /styles.css     (group 6)
+    ├── app.test.ts         new       — the two mount points        (group 8)
+    │                       modified  — CSS is mobile-first         (group 9)
     ├── routes/
-    │   └── home.tsx        new       — GET / and the home page    (group 5)
-    │                                   rendered through Layout    (group 6)
+    │   ├── home.tsx        new       — GET / and the home page    (group 5)
+    │   │                               rendered through Layout    (group 6)
+    │   └── home.test.tsx   new       — the home page contract      (group 8)
     └── views/
         ├── layout.tsx      new       — the document, composes the
         │                               three subcomponents        (group 6)
+        ├── layout.test.tsx new       — the shell, rendered direct   (group 8)
+        │                   modified  — the viewport meta           (group 9)
         └── components/
             ├── header.tsx  new       — <header>, clinic name      (group 6)
             ├── main.tsx    new       — <main>, page container     (group 6)
             └── footer.tsx  new       — <footer>, one static line  (group 6)
 ```
 
-Four files changed, eight created. Nothing else — in particular no
-`tailwind.config` and no `postcss.config`.
+Four files changed, twelve created. Nothing else — in particular no
+`tailwind.config`, no `postcss.config`, and no `vitest.config.ts`.
+
+Three test files, not six. `views/components/` gets none — see step 8.6.
+
+Group 8 touched no source file from groups 4–6 — only `package.json` and the new
+files. The tests describe the app as it was; nothing was restructured to make it
+testable, because Decision 3 already left `app.ts` exporting the app rather than
+serving it.
+
+Group 9 created nothing and deleted nothing: one stylesheet rewritten and two
+assertions added to test files that already existed. In particular it did **not**
+touch `layout.tsx` — the viewport meta it now asserts has been in the shell since
+group 6, which is why responsive design becoming a requirement cost this phase a
+stylesheet and not a restructure.

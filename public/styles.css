@@ -1,6 +1,11 @@
-/* AgentClinic — hand-written baseline stylesheet.
-   Tailwind replaces this in Phase 2; until then this is the whole visual
-   baseline, so it stays small enough to read in one sitting. */
+/* AgentClinic - hand-written baseline stylesheet.
+
+   Mobile-first, per specs/tech-stack.md "Responsive design": every rule below is
+   the phone layout, and the single media query at the bottom only adds at a wider
+   viewport. Tailwind replaces this in Phase 2 and inherits that rule - the rule
+   is what carries forward, not these declarations.
+
+   Small enough to read in one sitting, which is still the point. */
 
 :root {
   --ink: #10202b;
@@ -9,8 +14,20 @@
   --surface: #ffffff;
   --line: #dbe3e8;
   --accent: #0f766e;
+
+  /* The text measure, and the page box that holds it once its gutters are
+     counted. Deriving the second from the first is what lets the header, main,
+     and footer content share a left edge without any of them naming a width. */
   --measure: 68ch;
-  --gutter: 1.5rem;
+  --gutter: clamp(1rem, 4vw, 2rem);
+  --content: calc(var(--measure) + 2 * var(--gutter));
+
+  /* Vertical rhythm scales with the viewport too, so there is no width at which
+     the spacing is briefly wrong on the way between two layouts. */
+  --block: clamp(2rem, 7vw, 3rem);
+
+  /* The floor for anything tappable. */
+  --tap: 2.75rem;
 }
 
 *,
@@ -21,24 +38,43 @@
 
 body {
   margin: 0;
+  /* dvh so the footer sits at the bottom of what is actually visible on a phone.
+     100vh counts browser chrome that is not there and pushes it just out of
+     sight - invisible on a desktop, which is where this gets reviewed. vh first
+     as the fallback. */
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   grid-template-rows: auto 1fr auto;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   line-height: 1.6;
   color: var(--ink);
   background: var(--paper);
+  /* A long unbroken value wraps rather than widening the document. From Phase 5
+     these come from the database - a model identifier, an agent's name. */
+  overflow-wrap: break-word;
+  /* Keep a phone in landscape from inflating text out of the layout the query
+     below is written for. */
+  -webkit-text-size-adjust: 100%;
 }
 
 /* Header */
 
 .site-header {
-  padding: 1rem var(--gutter);
+  display: grid;
+  justify-items: start;
+  padding-block: 0.5rem;
+  padding-inline: var(--gutter);
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  /* The touch-target floor. The only link in the app today; Phase 2's nav
+     inherits the variable rather than rediscovering the number. */
+  min-height: var(--tap);
   font-size: 1.125rem;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -54,14 +90,15 @@ body {
 
 .site-main {
   width: 100%;
-  max-width: var(--measure);
+  max-width: var(--content);
   margin-inline: auto;
-  padding: 3rem var(--gutter);
+  padding-block: var(--block);
+  padding-inline: var(--gutter);
 }
 
 .site-main h1 {
   margin: 0 0 0.5rem;
-  font-size: clamp(2rem, 5vw, 2.75rem);
+  font-size: clamp(1.75rem, 6vw, 2.75rem);
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
@@ -75,7 +112,10 @@ body {
 /* Footer */
 
 .site-footer {
-  padding: 1rem var(--gutter);
+  display: grid;
+  justify-items: start;
+  padding-block: 1rem;
+  padding-inline: var(--gutter);
   background: var(--surface);
   border-top: 1px solid var(--line);
 }
@@ -84,4 +124,23 @@ body {
   margin: 0;
   font-size: 0.875rem;
   color: var(--ink-soft);
+}
+
+/* Tablet and up - the one enhancement.
+
+   min-width, never max-width: everything above is the layout and this only adds.
+   In em rather than px so it tracks a reader who has scaled their font up; 48em
+   is the 768px tablet reference width at the default size.
+
+   Below this the gutter is the whole layout and there is nothing to align. From
+   here up there is room either side, so the header and footer content stops
+   sitting at the window edge and lines up with the page text - while their
+   background and border stay full-bleed, which is why this is a grid column
+   rather than a max-width on the element. */
+@media (min-width: 48em) {
+  .site-header,
+  .site-footer {
+    grid-template-columns: minmax(0, var(--measure));
+    justify-content: center;
+  }
 }
